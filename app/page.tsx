@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { createMap, loadMaps, search, type Point, type Results } from "./maps";
+import {
+  createMap,
+  formatDistance,
+  loadMaps,
+  radiusKm,
+  search,
+  type Point,
+  type Results,
+} from "./maps";
 
+const accuracyWarningMetres = 500;
 const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
 
 export default function Home() {
@@ -15,7 +24,7 @@ export default function Home() {
       ? ""
       : "Add NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to .env.local and restart Next.js to load the map.",
   );
-  const [location, setLocation] = useState<{ point: Point; label: string }>();
+  const [location, setLocation] = useState<{ point: Point; label: string; accuracy?: number }>();
   const [address, setAddress] = useState("");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -40,10 +49,14 @@ export default function Home() {
       if (mode === "gps") {
         setBusy("Finding your location…");
         const { coords } = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 }),
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+          }),
         );
         area = {
           label: "Current location",
+          accuracy: coords.accuracy,
           point: { lat: coords.latitude, lng: coords.longitude },
         };
       } else if (mode === "manual") {
@@ -91,7 +104,8 @@ export default function Home() {
       if (id !== request.current) return;
       map.current?.show(area.point, matches, highlight);
       setResults(matches);
-      if (!matches.length) setStatus("No matches within 5 km. Try another search or area.");
+      if (!matches.length)
+        setStatus(`No matches within ${radiusKm} km. Try another search or area.`);
     } catch {
       if (id === request.current)
         setStatus("Search failed. Check your connection and Places API settings, then retry.");
@@ -155,7 +169,7 @@ export default function Home() {
       >
         <fieldset
           disabled={!ready || !!failure}
-          className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end"
+          className="grid min-w-0 gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end"
         >
           <label>
             Find a business
@@ -172,7 +186,7 @@ export default function Home() {
               <button
                 type="button"
                 className="text-sm font-semibold text-emerald-800 hover:underline"
-                onClick={() => run(query || input.trim(), location, "gps")}
+                onClick={() => run(input.trim(), location, "gps")}
               >
                 Use my location
               </button>
@@ -195,12 +209,18 @@ export default function Home() {
             Search
           </button>
         </fieldset>
+        {location?.accuracy != null && location.accuracy > accuracyWarningMetres && (
+          <p role="alert" className="mt-2 text-sm text-amber-900">
+            Your location may be off by about {formatDistance(location.accuracy / 1000)}. Enter a
+            more precise address in Search area and press Search to correct it.
+          </p>
+        )}
       </form>
-      <div className="mt-6 grid gap-4 md:grid-cols-[minmax(310px,36%)_1fr] md:h-[max(440px,calc(100dvh-250px))]">
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-[minmax(310px,36%)_1fr] md:h-[max(440px,calc(100dvh-250px))]">
         <div className="relative h-[36dvh] min-h-60 overflow-hidden rounded-2xl bg-[#e6eeea] md:order-last md:h-full">
           <div ref={container} id="map" aria-label="Business map" className="h-full w-full" />
           {!ready && (
-            <p className="grid h-full place-items-center text-slate-600">
+            <p className="absolute inset-0 grid place-items-center text-slate-600">
               {failure ? "Map unavailable" : "Loading map…"}
             </p>
           )}
@@ -211,8 +231,11 @@ export default function Home() {
               {results.length ? results.length + " nearby" : "Nearby businesses"}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Within 5 km{location && " of " + location.label}
+              {location ? `Within ${radiusKm} km of ${location.label}` : "Choose a search area"}
             </p>
+            {location && (
+              <p className="text-sm text-slate-600">Straight-line distances, nearest first</p>
+            )}
           </div>
           <p
             role="status"
@@ -233,7 +256,7 @@ export default function Home() {
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-emerald-800 text-sm text-white">
                   {i + 1}
                 </span>
-                <div className="text-sm">
+                <div className="min-w-0 wrap-anywhere text-sm">
                   <button
                     aria-pressed={selected === i}
                     className="text-left text-base font-bold hover:underline after:absolute after:inset-0"
@@ -247,7 +270,7 @@ export default function Home() {
                   </button>
                   <p className="my-1 text-slate-600">{place.address || "Address unavailable"}</p>
                   <p className="mb-2 font-medium">
-                    {Math.round(place.distance * 1000)} m
+                    {formatDistance(place.distance)}
                     {place.rating != null && (
                       <span className="ml-4">★ {place.rating.toFixed(1)}</span>
                     )}

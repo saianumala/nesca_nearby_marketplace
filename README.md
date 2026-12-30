@@ -1,24 +1,30 @@
 # NESCA Nearby Marketplace
 
-A Next.js App Router page that searches for nearby businesses using Google Maps in the browser.
+Find businesses within 5 km using a Next.js App Router page, TypeScript, Tailwind CSS and the Google Maps JavaScript SDK.
 
-## Run locally
+## Local setup
 
-Use Node.js 22 and npm. In this folder run
+Use Node.js 22 and npm. From the project directory, run
 
 ```sh
 npm ci
-cp .env.example .env.local
+cp -n .env.example .env.local
 ```
 
-Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env.local` to your browser key, then run `npm run dev` and open http://localhost:3000. Restart after changing the key. Use `npm run lint` and `npm run build` for checks.
+Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env.local` to your Google Maps browser key. Run `npm run dev` and open [localhost:3000](http://localhost:3000). Restart the dev server or rebuild after changing the key.
 
-The key needs access to Maps JavaScript API, Places API (New) and Geocoding API in a billing-enabled Google Cloud project. Requests may incur charges. Restrict the public key to those APIs and allowed website referrers such as `http://localhost:3000/*`. Keep local environment files out of Git.
+## Google API requirements
 
-## Usage and limits
+The key needs access to Maps JavaScript API, Places API (New) and Geocoding API in a billing-enabled Google Cloud project. Requests may incur charges. The key is visible in the browser. Restrict it to those APIs and allowed website referrers such as `http://localhost:3000/*`. Keep `.env.local` out of Git. Local map styles and custom markers require no Map ID.
 
-Allow location access or enter an area, then submit a search like “dental clinics”. To change areas, edit the address and press Search again. Select a numbered marker or result card to switch between map and list.
+## Search and limitations
 
-- Geolocation requires localhost or HTTPS and permission. Manual lookup uses Google's first geocoding match.
-- [Places Text Search](https://developers.google.com/maps/documentation/javascript/place-search) biases up to 20 results toward the selected area. The app shows only matches within 5 km, sorted by straight-line distance. Coverage is partial. Ratings and Maps links depend on available data.
-- The light map theme uses local MapOptions.styles and custom OverlayView markers. No Map ID is required.
+- Allow browser location access on localhost or HTTPS, or enter an address in **Search area**. The initial map view is only a starting view. A search needs a browser location or a geocoded address.
+- If the browser reports uncertainty greater than 500 metres, the page warns you. To correct the location, replace the area with a specific address and press **Search**. Google’s first geocoding match is used.
+- Try “pharmacies near me” or “dental clinics”. Select a result card to focus its marker, or a marker to highlight its card. The map and list stack on mobile.
+- [Places Text Search](https://developers.google.com/maps/documentation/javascript/place-search) returns up to 20 candidates biased toward the selected location. Results may be incomplete. Ratings and Google Maps links depend on available data.
+- The app filters and sorts by unrounded straight-line distance from the selected point, nearest first, including 5 km. Distances below 1 km use metres. Others use kilometres. Both show two decimals. Actual travel distances may differ.
+
+## Checks
+
+Run `npm run lint`, `npx tsc --noEmit` and `npm run build`. For a Webpack production build, run `npm run build -- --webpack`. There is no dedicated test script.

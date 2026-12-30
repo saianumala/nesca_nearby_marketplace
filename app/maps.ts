@@ -70,6 +70,12 @@ export function loadMaps(key: string) {
   });
 }
 
+export const radiusKm = 5;
+
+export function formatDistance(km: number) {
+  return km < 1 ? (km * 1000).toFixed(2) + " m" : km.toFixed(2) + " km";
+}
+
 export function distanceKm(a: Point, b: Point) {
   const rad = Math.PI / 180;
   const h =
@@ -83,7 +89,7 @@ export async function search(maps: Maps, center: Point, query: string) {
   const { places } = await maps.places.Place.searchByText({
     textQuery,
     fields: ["displayName", "formattedAddress", "location", "rating", "googleMapsURI"],
-    locationBias: { center, radius: 5000 },
+    locationBias: { center, radius: radiusKm * 1000 },
     maxResultCount: 20,
   });
   return places
@@ -91,7 +97,7 @@ export async function search(maps: Maps, center: Point, query: string) {
       const point = place.location?.toJSON();
       if (!point || !place.displayName) return [];
       const distance = distanceKm(center, point);
-      return distance <= 5
+      return distance <= radiusKm
         ? [
             {
               name: place.displayName,
